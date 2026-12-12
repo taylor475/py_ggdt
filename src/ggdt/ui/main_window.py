@@ -232,6 +232,7 @@ class MainWindow(QMainWindow):
         action(tools, "&Optimizer…", self.open_optimizer)
         action(tools, "&Ballistic calculator…", self.open_ballistics)
         action(tools, "Gun &scaler…", self.open_scaler)
+        action(tools, "&Valve flow calculator…", self.open_valve_flow)
         action(tools, "&Custom gas…", self.edit_custom_gas)
 
         help_menu = self.menuBar().addMenu("&Help")
@@ -579,6 +580,10 @@ class MainWindow(QMainWindow):
     def open_ballistics(self):
         from ggdt.ui.dialogs import BallisticsDialog
         BallisticsDialog(self).exec()
+
+    def open_valve_flow(self):
+        from ggdt.ui.dialogs import ValveFlowDialog
+        ValveFlowDialog(self).exec()
 
     def open_scaler(self):
         from ggdt.ui.dialogs import ScalerDialog

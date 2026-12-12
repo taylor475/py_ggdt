@@ -17,6 +17,8 @@ Runs on Windows, macOS and Linux.
   length for best velocity.
 - Ballistic calculator: range, apogee and flight time, with a max-range search.
 - Gun scaler.
+- Valve flow calculator: calibrates the valve flow from measured pressures and
+  velocities.
 - Metric or imperial units, chosen per quantity.
 - Opens original GGDT `.gdt` files; saves projects as JSON (`.ggdt`).
 

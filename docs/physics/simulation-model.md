@@ -383,5 +383,4 @@ them would alter results substantially; each could become an option later.
 4. ~~Units and the `.gdt` reader~~ Done: see [file-formats.md](../file-formats.md).
    The configuration-slot mapping still needs checking against a real `.gdt` file.
 5. ~~User interface~~ Done.
-6. The Cv/Kv/efficiency calculator (`frmCv`, Tools › Valve in the original) is
-   not yet rebuilt.
+6. ~~The Cv/Kv/efficiency calculator~~ Done: see [tools.md](tools.md).

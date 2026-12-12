@@ -134,8 +134,26 @@ def test_every_dialog_renders(window):
         OptimizerDialog,
         ScalerDialog,
         SettingsDialog,
+        ValveFlowDialog,
     )
     for dialog in (SettingsDialog(window.settings, window), CustomGasDialog(window.spec.custom_gas),
-                   OptimizerDialog(window), BallisticsDialog(window), ScalerDialog(window)):
+                   OptimizerDialog(window), BallisticsDialog(window), ScalerDialog(window),
+                   ValveFlowDialog(window)):
         assert not dialog.grab().isNull()
     assert not window.grab().isNull()
+
+
+def test_valve_flow_dialog(window):
+    from PySide6.QtWidgets import QTableWidgetItem
+
+    from ggdt.ui.dialogs import ValveFlowDialog
+    v = window.shot.muzzle_velocity          # the design's own velocity at its pressure
+    flow = window.spec.valve_flow_area
+    dialog = ValveFlowDialog(window)
+    dialog.table.setItem(0, 0, QTableWidgetItem(window.edits["reservoir_pressure"].text()))
+    dialog.table.setItem(0, 1, QTableWidgetItem(f"{v:.6g}"))
+    dialog.calculate()
+    assert dialog.calibration.average_flow_area == pytest.approx(flow, rel=1e-3)
+    dialog.apply()
+    assert window.settings.user_valve_flow
+    assert window.spec.valve_flow_area == pytest.approx(flow, rel=1e-3)

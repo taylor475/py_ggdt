@@ -1,4 +1,4 @@
-# Ballistic calculator, gun scaler and automatic values
+# Ballistic calculator, gun scaler, valve flow calculator and automatic values
 
 Reconstructed from the Ghidra export of `ggdt4.6.exe`.
 
@@ -54,6 +54,42 @@ original, a flow given as efficiency (% of seat area) was left unchanged, which
 scales the flow area by k² through the seat; a Cv or Kv value was multiplied by
 k². The rewrite stores the flow area itself and multiplies it by k², which is
 the same in both cases.
+
+## Valve flow calculator (`frmCv`, `FUN_00425b30`)
+
+Implemented in `src/ggdt/optimizer/valve_flow.py`; Tools › Valve flow calculator.
+The original was called "Cv/Kv/Eff Calculator".
+
+It works backwards from measurements. You enter up to ten reservoir pressures
+and the muzzle velocity measured at each (for example with a chronograph). For
+each pair, it finds the valve flow that makes the simulated muzzle velocity match,
+with the rest of the design unchanged, then averages them. The result is a valve
+flow calibrated to the real gun, in whichever unit is selected (% of seat area,
+Cv or Kv).
+
+**How the original did it:** for each row it put the pressure into the main
+design, then bisected the flow coefficient between 0 and the value whose flow
+area equals the seat area (`seat area / 0.196419` for Kv, `/ 0.169942` for Cv,
+100 % for efficiency), re-running the simulation each time until the velocity
+matched to about 1 m/s or ft/s (the exact stopping test was lost in
+decompilation). It averaged the results, wrote the average into the valve flow
+field, and left the last row's pressure in the design.
+
+**The rewrite:**
+
+- Solves each row with Brent's method (`brentq`) on the effective flow area
+  between 0.01 % and 100 % of the seat area, to a relative tolerance of 1e-4.
+- Doesn't change the design's pressure. The average is applied only when you
+  click "Use average in design", which also switches the valve flow to a value
+  you enter (otherwise it would be recalculated automatically).
+- Reports rows no flow can reproduce instead of returning a limit value: a
+  velocity above what a fully open seat gives, or one inside the gap where a
+  little more flow takes the projectile from stuck to moving. The reason shows as
+  a tooltip on the row.
+
+Near full flow, velocity changes little with flow, so the simulation's fixed
+10 µs step limits how exactly the flow can be recovered there (about 0.1 % for the
+test design). That is far below the scatter of real chronograph readings.
 
 ## Reservoir geometry
 

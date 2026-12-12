@@ -15,11 +15,14 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
     QRadioButton,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
 )
 
@@ -29,6 +32,7 @@ from ggdt.model import (
     apply_automation,
     atmosphere,
     chamber_area,
+    circle_area,
     to_design,
     validate,
 )
@@ -39,6 +43,7 @@ from ggdt.optimizer.optimize import (
     optimize_fixed_chamber,
     optimize_fixed_length,
 )
+from ggdt.optimizer.valve_flow import Measurement, fit_valve_flow
 from ggdt.scaler import ScaleItem, scale
 from ggdt.ui.plotting import line_colors, themed_plot
 from ggdt.units import UnitSettings, from_si, to_si, unit_label
@@ -469,3 +474,126 @@ class ScalerDialog(QDialog):
         spec = apply_automation(main.read_form(), main.settings)
         main.set_spec(scale(spec, main.settings, k, chosen))
         self.accept()
+
+
+# --- Valve flow calculator ----------------------------------------------------------------
+
+class ValveFlowDialog(QDialog):
+    """Find the valve flow that reproduces measured shots (the original's Cv/Kv/Eff calculator)."""
+
+    ROWS = 10
+
+    def __init__(self, main):
+        super().__init__(main)
+        self.main = main
+        self.calibration = None
+        self.setWindowTitle("Valve flow calculator")
+        self.resize(560, 520)
+        u = main.settings.units
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel(
+            "Enter reservoir pressures and the muzzle velocities you measured at them. "
+            "For each, the calculator finds the valve flow that makes the simulation match, "
+            "with the rest of the design as it is.", wordWrap=True))
+
+        self.table = QTableWidget(self.ROWS, 3)
+        self.table.setHorizontalHeaderLabels([
+            f"Pressure ({unit_label('gauge_pressure', u)})",
+            f"Measured velocity ({unit_label('velocity', u)})",
+            f"Valve flow ({unit_label('valve_flow', u)})"])
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        for row in range(self.ROWS):
+            result = QTableWidgetItem("")
+            result.setFlags(Qt.ItemFlag.ItemIsEnabled)
+            self.table.setItem(row, 2, result)
+        layout.addWidget(self.table)
+
+        average_row = QHBoxLayout()
+        average_row.addWidget(QLabel("Average valve flow"))
+        self.average = QLabel("–")
+        self.average.setStyleSheet("font-weight: bold;")
+        average_row.addWidget(self.average)
+        average_row.addStretch(1)
+        layout.addLayout(average_row)
+
+        buttons = QHBoxLayout()
+        calc = QPushButton("Calculate")
+        calc.setDefault(True)
+        calc.clicked.connect(self.calculate)
+        self.apply_button = QPushButton("Use average in design")
+        self.apply_button.setEnabled(False)
+        self.apply_button.setToolTip("Sets the valve flow to the average and switches it to "
+                                     "a value you enter (Settings).")
+        self.apply_button.clicked.connect(self.apply)
+        close = QPushButton("Close")
+        close.clicked.connect(self.reject)
+        buttons.addWidget(calc)
+        buttons.addWidget(self.apply_button)
+        buttons.addStretch(1)
+        buttons.addWidget(close)
+        layout.addLayout(buttons)
+
+    def _cell(self, row, col) -> str:
+        item = self.table.item(row, col)
+        return item.text().strip() if item else ""
+
+    def _seat_area(self) -> float:
+        return circle_area(self.main.spec.valve_seat_diameter)
+
+    def measurements(self) -> list:
+        """The filled-in rows, as (row, Measurement). Raises ValueError on bad entries."""
+        u = self.main.settings.units
+        rows = []
+        for row in range(self.ROWS):
+            p_text, v_text = self._cell(row, 0), self._cell(row, 1)
+            if not p_text and not v_text:
+                continue
+            try:
+                p = to_si("gauge_pressure", float(p_text.replace(",", ".")), u)
+                v = to_si("velocity", float(v_text.replace(",", ".")), u)
+            except ValueError:
+                raise ValueError(f"Row {row + 1} needs a number for both pressure and "
+                                 "velocity.") from None
+            rows.append((row, Measurement(p, v)))
+        return rows
+
+    def calculate(self):
+        try:
+            rows = self.measurements()
+        except ValueError as e:
+            QMessageBox.warning(self, "Valve flow calculator", str(e))
+            return
+        if not rows:
+            QMessageBox.information(self, "Valve flow calculator",
+                                    "Enter at least one pressure and velocity.")
+            return
+        main = self.main
+        main.recalculate()
+        with _Busy():
+            self.calibration = fit_valve_flow(main.spec, main.settings, [m for _, m in rows])
+        u, seat = main.settings.units, self._seat_area()
+        for row in range(self.ROWS):
+            self.table.item(row, 2).setText("")
+            self.table.item(row, 2).setToolTip("")
+        for (row, _), fit in zip(rows, self.calibration.fits, strict=True):
+            item = self.table.item(row, 2)
+            if fit.flow_area is None:
+                item.setText("no match")
+                item.setToolTip(fit.note)
+            else:
+                item.setText(f"{from_si('valve_flow', fit.flow_area, u, seat):.3g}")
+        average = self.calibration.average_flow_area
+        if average is None:
+            self.average.setText("–")
+            self.apply_button.setEnabled(False)
+        else:
+            self.average.setText(f"{from_si('valve_flow', average, u, seat):.3g} "
+                                 f"{unit_label('valve_flow', u)}")
+            self.apply_button.setEnabled(True)
+
+    def apply(self):
+        main = self.main
+        spec = replace(main.read_form(), valve_flow_area=self.calibration.average_flow_area)
+        main.settings = replace(main.settings, user_valve_flow=True)
+        main.set_spec(spec)
+        self.apply_button.setEnabled(False)
