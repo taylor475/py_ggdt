@@ -34,9 +34,8 @@ AUTO_VENT_DIAMETER = 0.15 * INCH   # m
 AUTO_PISTON_DENSITY = 1.3          # g/cm^3, a plastic piston
 AUTO_PILOT_VOLUME_FACTOR = 0.3     # x piston area x seat diameter
 
-# Thresholds for warnings. The original's values for these two checks were lost
-# in decompilation; these are chosen to match its intent (see docs).
-OPTIMISTIC_FLOW_FRACTION = 0.6     # flow area above this share of the seat area
+# Warning thresholds, from the original's checks (FUN_00432a30).
+OPTIMISTIC_FLOW_FRACTION = 0.65    # flow area above this share of the seat area
 PILOT_VOLUME_MARGIN = 1.1          # pilot volume below this many swept volumes
                                    # (the automatic pilot volume is 1.2 swept volumes)
 
@@ -250,7 +249,7 @@ def validate(spec: GunSpec, settings: Settings) -> Checks:
         if spec.piston_mass <= 0:
             warn("Piston mass is zero; a minimal mass will be used.")
         swept = circle_area(spec.piston_diameter) * spec.valve_seat_diameter / 4.0
-        if spec.pilot_volume <= swept:
+        if spec.pilot_volume < swept:
             err("Pilot volume is too small: the piston would sweep all of it.")
         elif spec.pilot_volume < PILOT_VOLUME_MARGIN * swept:
             warn("Pilot volume is marginal.")

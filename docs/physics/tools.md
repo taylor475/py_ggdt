@@ -117,13 +117,11 @@ imperial. The rewrite always uses cm (bug 10 in `simulation-model.md`).
 
 ## Validation thresholds
 
-Two warning thresholds were lost in decompilation (both compare against a value
-Ghidra shows only as `__vbaFpR8()`). The rewrite uses:
+Read from the machine code (`FUN_00432a30`), since Ghidra showed only
+`__vbaFpR8()` in place of the compared values:
 
-- "Valve flow coefficient optimistic": flow area above 60 % of the seat area
-  ("impossibly large" above 100 %, as in the original).
-- "Pilot volume too small": not more than the piston's swept volume
-  (`A_piston · d_seat / 4`); "marginal": below 1.1 × that.
-
-These can be replaced with the original values if they are recovered from the
-`.exe` (around `0x432b41` and `0x433133`).
+- Valve flow (`0x432c27`): no warning up to 65 % of the seat area; "optimistic"
+  above 65 % up to 100 %; "impossibly large" above 100 %.
+- Pilot volume, piston valves only (`0x433111`): with the swept volume
+  `max lift × piston area` (`A_piston · d_seat / 4`), an error ("too small")
+  below 1.0 × and a warning ("marginal") below 1.1 ×.

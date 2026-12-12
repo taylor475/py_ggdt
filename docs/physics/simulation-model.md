@@ -376,10 +376,7 @@ them would alter results substantially; each could become an option later.
 
 1. ~~Read the optimizer~~ Done: see [optimizer.md](optimizer.md).
 2. ~~Exterior ballistics, scaler, automatic values~~ Done: see [tools.md](tools.md).
-3. Recover two input-validation thresholds that Ghidra lost: "Valve coef
-   optimistic" (`0x432b41` area) and "Pilot volume marginal / too small"
-   (`0x433133` area). Assumed values are in use (see tools.md); the originals
-   need another look at the `.exe`.
+3. ~~Recover two input-validation thresholds~~ Done: see [tools.md](tools.md).
 4. ~~Units and the `.gdt` reader~~ Done: see [file-formats.md](../file-formats.md).
    The configuration-slot mapping still needs checking against a real `.gdt` file.
 5. ~~User interface~~ Done.
